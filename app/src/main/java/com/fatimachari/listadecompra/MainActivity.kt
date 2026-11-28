@@ -26,40 +26,35 @@ class MainActivity : ComponentActivity() {
         setContent {
             ListadeCompraTheme {
 
-                val authRepository = remember {
-                    AuthRepository()
+                val authRepository = remember { AuthRepository()
                 }
 
                 val currentUser by authRepository.currentUser.collectAsState()
                 val scope = rememberCoroutineScope()
                 val context = LocalContext.current
 
-                // Siempre empezamos por el splash
-                var pantalla by remember {
-                    mutableStateOf("splash")
-                }
+                var pantalla by remember { mutableStateOf("splash") }
 
-                var cargando by remember {
-                    mutableStateOf(false)
-                }
+                var cargando by remember { mutableStateOf(false) }
 
-                var errorMsg by remember {
-                    mutableStateOf<String?>(null)
-                }
+                var errorMsg by remember { mutableStateOf<String?>(null) }
 
-                var listaSeleccionada by remember {
-                    mutableStateOf("")
-                }
+                var listaSeleccionada by remember { mutableStateOf("") }
 
                 when (pantalla) {
+
                     "splash" -> {
-                        // Pasados 2 segundos: si ya hay sesión vamos a las listas, si no a la bienvenida
                         SplashScreen(
                             onTimeout = {
-                                pantalla = if (currentUser != null) "mis_listas" else "welcome"
+                                if (currentUser != null) {
+                                    pantalla = "mis_listas"
+                                } else {
+                                    pantalla = "welcome"
+                                }
                             }
                         )
                     }
+
                     "welcome" -> {
                         WelcomeScreen(
                             onEmpezar = {
@@ -68,36 +63,33 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     }
+
                     "login" -> {
                         LoginScreen(
                             cargando = cargando,
                             errorMsg = errorMsg,
+
                             onLogin = { email, password ->
 
                                 cargando = true
                                 errorMsg = null
 
                                 scope.launch {
-                                    val resultado =
-                                        authRepository.loginWithEmail(
-                                            email,
-                                            password
-                                        )
+                                  val resultado = authRepository.loginWithEmail(email, password)
 
                                     cargando = false
 
                                     resultado.onSuccess { user ->
-                                        Toast.makeText(
-                                            context,
-                                            "¡Bienvenido/a ${user.email ?: ""}!",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
 
+                                        Toast.makeText(context,
+                                            "¡Bienvenido/a ${user.email ?: ""}!",
+                                            Toast.LENGTH_SHORT).show()
                                         pantalla = "mis_listas"
+
                                     }.onFailure { error ->
-                                        errorMsg =
-                                            error.localizedMessage
-                                                ?: "Error al iniciar sesión."
+
+                                        errorMsg = error.localizedMessage
+                                            ?: "Error al iniciar sesión."
                                     }
                                 }
                             },
@@ -105,30 +97,27 @@ class MainActivity : ComponentActivity() {
                                 errorMsg = null
                                 pantalla = "registro"
                             },
+
                             onGoogleClick = {
+
                                 cargando = true
                                 errorMsg = null
 
                                 scope.launch {
-                                    val resultado =
-                                        authRepository.signInWithGoogle(
-                                            this@MainActivity
-                                        )
+                                    val resultado = authRepository.signInWithGoogle(this@MainActivity)
 
                                     cargando = false
 
                                     resultado.onSuccess { user ->
-                                        Toast.makeText(
-                                            context,
-                                            "¡Bienvenido/a ${user.email ?: ""}!",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
+
+                                        Toast.makeText(context, "¡Bienvenido/a ${user.email ?: ""}!",
+                                            Toast.LENGTH_SHORT).show()
 
                                         pantalla = "mis_listas"
+
                                     }.onFailure { error ->
-                                        errorMsg =
-                                            error.localizedMessage
-                                                ?: "Error al iniciar sesión con Google."
+                                        errorMsg = error.localizedMessage
+                                            ?: "Error al iniciar sesión con Google."
                                     }
                                 }
                             }
@@ -139,38 +128,31 @@ class MainActivity : ComponentActivity() {
                         RegisterScreen(
                             cargando = cargando,
                             errorMsg = errorMsg,
+
                             onRegister = { nombre, email, password ->
 
                                 cargando = true
                                 errorMsg = null
 
                                 scope.launch {
-                                    val resultado =
-                                        authRepository.registerWithEmail(
-                                            nombre,
-                                            email,
-                                            password
-                                        )
+                                    val resultado = authRepository.registerWithEmail(nombre, email, password)
 
                                     cargando = false
 
-                                    resultado.onSuccess { user ->
-                                        Toast.makeText(
-                                            context,
-                                            "¡Cuenta creada correctamente!",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
+                                    resultado.onSuccess {
+                                        Toast.makeText(context, "¡Cuenta creada correctamente!",
+                                            Toast.LENGTH_SHORT).show()
 
                                         pantalla = "mis_listas"
+
                                     }.onFailure { error ->
-                                        errorMsg =
-                                            error.localizedMessage
-                                                ?: "Error al crear cuenta."
+                                        errorMsg = error.localizedMessage
+                                            ?: "Error al crear cuenta."
                                     }
                                 }
                             },
-                            onLogin = {
-                                errorMsg = null
+
+                            onLogin = { errorMsg = null
                                 pantalla = "login"
                             }
                         )
@@ -182,6 +164,7 @@ class MainActivity : ComponentActivity() {
                                 listaSeleccionada = listId
                                 pantalla = "detalle"
                             },
+
                             onLogout = {
                                 authRepository.signOut()
                                 errorMsg = null
