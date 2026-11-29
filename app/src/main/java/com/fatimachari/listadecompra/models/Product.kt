@@ -1,6 +1,6 @@
 package com.fatimachari.listadecompra.models
 
-// Hemos creado unos propiedades del producto (id, nombre, quantidad, ...)
+
 data class Product (
     val id: String = "",
     val name: String = "",

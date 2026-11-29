@@ -1,6 +1,5 @@
 package com.fatimachari.listadecompra.ui.listdetail
 
-import com.fatimachari.listadecompra.ui.theme.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,38 +31,30 @@ import androidx.compose.ui.unit.sp
 import com.fatimachari.listadecompra.data.ShoppingRepository
 import com.fatimachari.listadecompra.models.Category
 import com.fatimachari.listadecompra.models.Product
+import com.fatimachari.listadecompra.ui.theme.*
 import com.fatimachari.listadecompra.util.CategoriaAutomatica
 
 @Composable
-fun ListDetailScreen(listId: String, onBack: () -> Unit) {
+fun ListDetailScreen(
+    listId: String,
+    onBack: () -> Unit
+) {
+    val repository = remember { ShoppingRepository() }
 
-    // Colores de la pantalla
-
-    val fondo = Fondo
-    val principal = Principal
-    val texto = Texto
-    val blanco = Color.White
-
-    // Listas de categorías y productos
     val categories = remember { mutableStateListOf<Category>() }
     val products = remember { mutableStateListOf<Product>() }
+
+    var nombreLista by remember { mutableStateOf("") }
 
     var expandedCategories by remember {
         mutableStateOf(setOf<String>())
     }
 
-    // Variables para los productos
     var showDialog by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
-
-    var selectedCategoryId by remember {
-        mutableStateOf("")
-    }
-
+    var selectedCategoryId by remember { mutableStateOf("") }
     var editingProduct by remember { mutableStateOf<Product?>(null) }
-
-    // true si la persona ha elegido la categoría a mano (entonces no clasificamos solos)
     var categoriaManual by remember { mutableStateOf(false) }
 
     var showCategoryDialog by remember { mutableStateOf(false) }
@@ -72,14 +63,6 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
     var editingCategory by remember { mutableStateOf<Category?>(null) }
     var categoryToDelete by remember { mutableStateOf<Category?>(null) }
 
-    val scrollState = rememberScrollState()
-    val repository = remember { ShoppingRepository() }
-
-    // Nombre real de la lista (se lee de Firestore)
-
-    var nombreLista by remember { mutableStateOf("") }
-
-    // Escuchar los cambios de Firebase
     DisposableEffect(listId) {
 
         val categoriesListener = repository.listenCategories(listId) {
@@ -106,7 +89,7 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(fondo)
+            .background(Fondo)
             .statusBarsPadding()
     ) {
 
@@ -114,91 +97,26 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(scrollState)
+                .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
 
-            // CABECERA
             val comprados = products.count { it.completed }
-            val total = products.size
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier.background(blanco, CircleShape)
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Volver",
-                        tint = principal
-                    )
-                }
+            ListHeader(
+                nombreLista = nombreLista,
+                comprados = comprados,
+                total = products.size,
+                onBack = onBack
+            )
 
-                Spacer(modifier = Modifier.width(14.dp))
-
-                Column {
-                    Text(
-                        text = nombreLista,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = texto
-                    )
-                    Text(
-                        text = "$comprados de $total comprados",
-                        fontSize = 13.sp,
-                        color = Gris
-                    )
-                }
-            }
-
-            // Barra de progreso
-            if (total > 0) {
-                Spacer(modifier = Modifier.height(16.dp))
-                LinearProgressIndicator(
-                    progress = { comprados.toFloat() / total },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(50.dp)),
-                    color = principal,
-                    trackColor = Borde
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // MENSAJE SI NO HAY CATEGORÍAS
             if (categories.isEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 48.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        Icons.Default.List,
-                        contentDescription = null,
-                        tint = principal,
-                        modifier = Modifier.size(56.dp)
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        "Todavía no hay categorías",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = texto
-                    )
-                    Text(
-                        "Añade un producto y su categoría se crea sola",
-                        color = Gris
-                    )
-                }
+                EmptyCategories()
             }
 
-            // CATEGORÍAS
             categories.forEachIndexed { index, category ->
 
-                val colorCategoria = when (index % 4) {
+                val color = when (index % 4) {
                     0 -> Color(0xFFD9E8DC)
                     1 -> Color(0xFFEADFC2)
                     2 -> Color(0xFFCCE2D6)
@@ -207,111 +125,32 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
 
                 val isExpanded = category.id in expandedCategories
 
-                // Cabecera de categoría
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-
-                    Surface(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable {
-                                expandedCategories =
-                                    if (isExpanded) {
-                                        expandedCategories - category.id
-                                    } else {
-                                        expandedCategories + category.id
-                                    }
-                            },
-                        shape = RoundedCornerShape(50.dp),
-                        color = colorCategoria
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(
-                                horizontal = 16.dp,
-                                vertical = 12.dp
-                            ),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = category.name,
-                                color = texto,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = "${products.count { it.categoryId == category.id }}",
-                                color = texto,
-                                fontSize = 13.sp
-                            )
-                            Icon(
-                                if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                contentDescription = null,
-                                tint = texto
-                            )
+                CategoryItem(
+                    category = category,
+                    color = color,
+                    isExpanded = isExpanded,
+                    productCount = products.count {
+                        it.categoryId == category.id
+                    },
+                    onToggle = {
+                        if (isExpanded) {
+                            expandedCategories =
+                                expandedCategories - category.id
+                        } else {
+                            expandedCategories =
+                                expandedCategories + category.id
                         }
+                    },
+                    onEdit = {
+                        editingCategory = category
+                        categoryName = category.name
+                        categoryError = false
+                        showCategoryDialog = true
+                    },
+                    onDelete = {
+                        categoryToDelete = category
                     }
-
-                    // Opciones de la categoría
-                    var menuCategoriaAbierto by remember {
-                        mutableStateOf(false)
-                    }
-
-                    Box {
-                        IconButton(
-                            onClick = {
-                                menuCategoriaAbierto = true
-                            }
-                        ) {
-                            Icon(
-                                Icons.Default.MoreVert,
-                                contentDescription = "Opciones",
-                                tint = principal
-                            )
-                        }
-
-                        DropdownMenu(
-                            expanded = menuCategoriaAbierto,
-                            onDismissRequest = {
-                                menuCategoriaAbierto = false
-                            }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Editar") },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Default.Edit,
-                                        contentDescription = null
-                                    )
-                                },
-                                onClick = {
-                                    editingCategory = category
-                                    categoryName = category.name
-                                    categoryError = false
-                                    showCategoryDialog = true
-                                    menuCategoriaAbierto = false
-                                }
-                            )
-
-                            DropdownMenuItem(
-                                text = { Text("Eliminar") },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Default.Delete,
-                                        contentDescription = null
-                                    )
-                                },
-                                onClick = {
-                                    categoryToDelete = category
-                                    menuCategoriaAbierto = false
-                                }
-                            )
-                        }
-                    }
-                }
+                )
 
                 if (isExpanded) {
 
@@ -319,148 +158,31 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
                         .filter { it.categoryId == category.id }
                         .forEach { product ->
 
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(
-                                        bottom = 8.dp,
-                                        top = 6.dp
-                                    ),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = blanco
-                                ),
-                                elevation = CardDefaults.cardElevation(
-                                    defaultElevation = 1.dp
-                                )
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(
-                                            horizontal = 12.dp,
-                                            vertical = 8.dp
-                                        ),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-
-                                    Box(
-                                        modifier = Modifier
-                                            .size(25.dp)
-                                            .background(
-                                                color = if (product.completed) {
-                                                    principal
-                                                } else {
-                                                    Color.Transparent
-                                                },
-                                                shape = CircleShape
-                                            )
-                                            .border(
-                                                width = 1.5.dp,
-                                                color = if (product.completed) {
-                                                    principal
-                                                } else {
-                                                    Gris
-                                                },
-                                                shape = CircleShape
-                                            )
-                                            .clickable {
-                                                repository.saveProduct(
-                                                    listId,
-                                                    product.copy(
-                                                        completed = !product.completed
-                                                    )
-                                                )
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (product.completed) {
-                                            Icon(
-                                                imageVector = Icons.Default.Check,
-                                                contentDescription = "Comprado",
-                                                tint = blanco,
-                                                modifier = Modifier.size(17.dp)
-                                            )
-                                        }
-                                    }
-
-                                    Text(
-                                        text = product.name,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .padding(start = 12.dp),
-                                        color = if (product.completed) Gris else texto,
-                                        textDecoration = if (product.completed) {
-                                            TextDecoration.LineThrough
-                                        } else {
-                                            null
-                                        }
+                            ProductItem(
+                                product = product,
+                                onCheck = {
+                                    repository.saveProduct(
+                                        listId,
+                                        product.copy(
+                                            completed = !product.completed
+                                        )
                                     )
-
-                                    // Menú de opciones del producto
-                                    var menuProductoAbierto by remember {
-                                        mutableStateOf(false)
-                                    }
-
-                                    Box {
-                                        IconButton(
-                                            onClick = {
-                                                menuProductoAbierto = true
-                                            }
-                                        ) {
-                                            Icon(
-                                                Icons.Default.MoreVert,
-                                                contentDescription = "Opciones",
-                                                tint = principal
-                                            )
-                                        }
-
-                                        DropdownMenu(
-                                            expanded = menuProductoAbierto,
-                                            onDismissRequest = {
-                                                menuProductoAbierto = false
-                                            }
-                                        ) {
-                                            DropdownMenuItem(
-                                                text = { Text("Editar") },
-                                                leadingIcon = {
-                                                    Icon(
-                                                        Icons.Default.Edit,
-                                                        contentDescription = null
-                                                    )
-                                                },
-                                                onClick = {
-                                                    editingProduct = product
-                                                    categoriaManual = true
-                                                    newName = product.name
-                                                    selectedCategoryId =
-                                                        product.categoryId
-                                                    error = false
-                                                    showDialog = true
-                                                    menuProductoAbierto = false
-                                                }
-                                            )
-
-                                            DropdownMenuItem(
-                                                text = { Text("Eliminar") },
-                                                leadingIcon = {
-                                                    Icon(
-                                                        Icons.Default.Delete,
-                                                        contentDescription = null
-                                                    )
-                                                },
-                                                onClick = {
-                                                    repository.deleteProduct(
-                                                        listId,
-                                                        product.id
-                                                    )
-                                                    menuProductoAbierto = false
-                                                }
-                                            )
-                                        }
-                                    }
+                                },
+                                onEdit = {
+                                    editingProduct = product
+                                    categoriaManual = true
+                                    newName = product.name
+                                    selectedCategoryId = product.categoryId
+                                    error = false
+                                    showDialog = true
+                                },
+                                onDelete = {
+                                    repository.deleteProduct(
+                                        listId,
+                                        product.id
+                                    )
                                 }
-                            }
+                            )
                         }
                 }
             }
@@ -471,18 +193,23 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(fondo)
+                .background(Fondo)
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .padding(16.dp)
         ) {
 
-            // BOTONES DE ABAJO
             Button(
                 onClick = {
                     editingProduct = null
                     categoriaManual = false
                     newName = ""
-                    selectedCategoryId = categories.firstOrNull()?.id ?: ""
+
+                    if (categories.isNotEmpty()) {
+                        selectedCategoryId = categories[0].id
+                    } else {
+                        selectedCategoryId = ""
+                    }
+
                     error = false
                     showDialog = true
                 },
@@ -491,7 +218,7 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
                     .height(50.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = principal
+                    containerColor = Principal
                 )
             ) {
                 Icon(Icons.Default.Add, contentDescription = null)
@@ -513,7 +240,7 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
                     .height(50.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = principal
+                    contentColor = Principal
                 )
             ) {
                 Text("Nueva categoría")
@@ -522,260 +249,710 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
     }
 
     if (showCategoryDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                showCategoryDialog = false
-            },
-            title = {
-                Text(
-                    if (editingCategory == null) {
-                        "Nueva categoría"
-                    } else {
-                        "Editar categoría"
-                    }
-                )
-            },
-            text = {
-                OutlinedTextField(
-                    value = categoryName,
-                    onValueChange = {
-                        categoryName = it
-                        categoryError = false
-                    },
-                    label = {
-                        Text("Nombre de la categoría")
-                    },
-                    isError = categoryError,
-                    supportingText = {
-                        if (categoryError) {
-                            Text("El nombre no puede estar vacío")
-                        }
-                    }
-                )
-            },
-            confirmButton = {
-                Button(onClick = {
-                    if (categoryName.isBlank()) {
-                        categoryError = true
-                    } else {
-                        val editing = editingCategory
 
-                        if (editing == null) {
-                            repository.saveCategory(
-                                listId,
-                                Category(name = categoryName.trim())
-                            )
-                        } else {
-                            repository.saveCategory(
-                                listId,
-                                editing.copy(name = categoryName.trim())
-                            )
-                        }
-
-                        categoryName = ""
-                        showCategoryDialog = false
-                    }
-                }) {
-                    Text("Guardar")
-                }
+        CategoryDialog(
+            name = categoryName,
+            error = categoryError,
+            isEditing = editingCategory != null,
+            onNameChange = {
+                categoryName = it
+                categoryError = false
             },
-            dismissButton = {
-                TextButton(onClick = {
+            onSave = {
+
+                if (categoryName.isBlank()) {
+                    categoryError = true
+                } else {
+
+                    val category = editingCategory
+
+                    if (category == null) {
+                        repository.saveCategory(
+                            listId,
+                            Category(name = categoryName.trim())
+                        )
+                    } else {
+                        repository.saveCategory(
+                            listId,
+                            category.copy(name = categoryName.trim())
+                        )
+                    }
+
                     showCategoryDialog = false
-                }) {
-                    Text("Cancelar")
+                    categoryName = ""
                 }
             },
-            containerColor = fondo
+            onDismiss = {
+                showCategoryDialog = false
+            }
         )
     }
 
-    // Diálogo para eliminar categoría
-    categoryToDelete?.let { category ->
+    val category = categoryToDelete
 
-        AlertDialog(
-            onDismissRequest = {
+    if (category != null) {
+
+        DeleteCategoryDialog(
+            categoryName = category.name,
+            onConfirm = {
+
+                val productIds = mutableListOf<String>()
+
+                for (product in products) {
+                    if (product.categoryId == category.id) {
+                        productIds.add(product.id)
+                    }
+                }
+
+                repository.deleteCategory(
+                    listId,
+                    category.id,
+                    productIds
+                )
+
+                expandedCategories =
+                    expandedCategories - category.id
+
                 categoryToDelete = null
             },
-            title = {
-                Text("Eliminar categoría")
-            },
-            text = {
-                Text(
-                    "¿Seguro que quieres eliminar \"${category.name}\"? También se eliminarán todos sus productos."
-                )
-            },
-            confirmButton = {
-                Button(onClick = {
-                    val ids = products
-                        .filter { it.categoryId == category.id }
-                        .map { it.id }
-
-                    repository.deleteCategory(
-                        listId,
-                        category.id,
-                        ids
-                    )
-
-                    expandedCategories =
-                        expandedCategories - category.id
-
-                    categoryToDelete = null
-                }) {
-                    Text("Eliminar")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    categoryToDelete = null
-                }) {
-                    Text("Cancelar")
-                }
-            },
-            containerColor = fondo
+            onDismiss = {
+                categoryToDelete = null
+            }
         )
     }
 
     if (showDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                showDialog = false
-            },
-            title = {
-                Text(
-                    if (editingProduct == null) {
-                        "Añadir producto"
-                    } else {
-                        "Editar producto"
-                    }
-                )
-            },
-            text = {
-                Column {
-                    OutlinedTextField(
-                        value = newName,
-                        onValueChange = {
-                            newName = it
-                            error = false
 
-                            // Clasificación automática
-                            if (editingProduct == null && !categoriaManual) {
-                                val sugerida = CategoriaAutomatica.sugerir(it)
-                                val existente = sugerida?.let { s ->
-                                    categories.firstOrNull { c -> CategoriaAutomatica.coincide(c.name, s) }
-                                }
+        ProductDialog(
+            name = newName,
+            error = error,
+            categories = categories,
+            selectedCategoryId = selectedCategoryId,
+            isEditing = editingProduct != null,
+            categoriaManual = categoriaManual,
+            onNameChange = { name ->
 
-                                selectedCategoryId = when {
-                                    existente != null -> existente.id
-                                    sugerida != null -> ""   // se creará al guardar
-                                    else -> categories.firstOrNull()?.id ?: ""
-                                }
-                            }
-                        },
-                        label = {
-                            Text("Nombre del producto")
-                        },
-                        isError = error,
-                        supportingText = {
-                            if (error) {
-                                Text("El nombre no puede estar vacío")
+                newName = name
+                error = false
+
+                if (editingProduct == null && !categoriaManual) {
+
+                    val sugerida = CategoriaAutomatica.sugerir(name)
+                    var categoriaEncontrada: Category? = null
+
+                    if (sugerida != null) {
+                        for (category in categories) {
+                            if (
+                                CategoriaAutomatica.coincide(
+                                    category.name,
+                                    sugerida
+                                )
+                            ) {
+                                categoriaEncontrada = category
+                                break
                             }
                         }
-                    )
-
-                    // Aviso de la categoría automática
-                    val sugerida = if (editingProduct == null && !categoriaManual && newName.isNotBlank()) {
-                        CategoriaAutomatica.sugerir(newName)
-                    } else {
-                        null
                     }
-                    if (sugerida != null) {
-                        val destino = categories.firstOrNull { CategoriaAutomatica.coincide(it.name, sugerida) }
-                        Text(
-                            if (destino != null) "Categoría automática: «${destino.name}»"
-                            else "Se creará la categoría «$sugerida»",
-                            color = Principal,
-                            fontSize = 13.sp
+
+                    if (categoriaEncontrada != null) {
+                        selectedCategoryId = categoriaEncontrada.id
+                    } else if (sugerida != null) {
+                        selectedCategoryId = ""
+                    } else if (categories.isNotEmpty()) {
+                        selectedCategoryId = categories[0].id
+                    } else {
+                        selectedCategoryId = ""
+                    }
+                }
+            },
+            onCategorySelected = { id ->
+                categoriaManual = true
+                selectedCategoryId = id
+            },
+            onSave = {
+
+                if (newName.isBlank()) {
+                    error = true
+                } else {
+
+                    val editing = editingProduct
+
+                    if (editing == null) {
+
+                        var categoryId = selectedCategoryId
+
+                        var sugerida: String? = null
+
+                        if (!categoriaManual) {
+                            sugerida = CategoriaAutomatica.sugerir(newName)
+                        }
+
+                        if (sugerida != null) {
+
+                            var categoriaEncontrada: Category? = null
+
+                            for (category in categories) {
+                                if (
+                                    CategoriaAutomatica.coincide(
+                                        category.name,
+                                        sugerida
+                                    )
+                                ) {
+                                    categoriaEncontrada = category
+                                    break
+                                }
+                            }
+
+                            if (categoriaEncontrada != null) {
+                                categoryId = categoriaEncontrada.id
+                            } else {
+                                categoryId = repository.saveCategory(
+                                    listId,
+                                    Category(name = sugerida)
+                                )
+                            }
+
+                        } else if (categoryId == "") {
+
+                            categoryId = repository.saveCategory(
+                                listId,
+                                Category(name = "Otros")
+                            )
+                        }
+
+                        repository.saveProduct(
+                            listId,
+                            Product(
+                                name = newName.trim(),
+                                categoryId = categoryId
+                            )
+                        )
+
+                        expandedCategories =
+                            expandedCategories + categoryId
+
+                    } else {
+
+                        repository.saveProduct(
+                            listId,
+                            editing.copy(
+                                name = newName.trim(),
+                                categoryId = selectedCategoryId
+                            )
                         )
                     }
 
-                    Text(
-                        "Categoría",
-                        modifier = Modifier.padding(top = 16.dp)
-                    )
-
-                    categories.forEach { category ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = selectedCategoryId == category.id,
-                                onClick = {
-                                    categoriaManual = true
-                                    selectedCategoryId = category.id
-                                }
-                            )
-
-                            Text(category.name)
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    if (newName.isBlank()) {
-                        error = true
-                    } else {
-                        val editing = editingProduct
-
-                        if (editing == null) {
-                            var idCategoria = selectedCategoryId
-
-                            // Si la categoría sugerida no existe, la creamos
-                            val sugerida = if (categoriaManual) null else CategoriaAutomatica.sugerir(newName)
-                            if (sugerida != null) {
-                                val existente = categories.firstOrNull { CategoriaAutomatica.coincide(it.name, sugerida) }
-                                idCategoria = existente?.id
-                                    ?: repository.saveCategory(listId, Category(name = sugerida))
-                            } else if (idCategoria == "") {
-                                idCategoria = repository.saveCategory(listId, Category(name = "Otros"))
-                            }
-
-                            repository.saveProduct(
-                                listId,
-                                Product(
-                                    name = newName.trim(),
-                                    categoryId = idCategoria
-                                )
-                            )
-
-                            // Abrimos la categoría para que se vea el producto
-                            expandedCategories = expandedCategories + idCategoria
-                        } else {
-                            repository.saveProduct(
-                                listId,
-                                editing.copy(
-                                    name = newName.trim(),
-                                    categoryId = selectedCategoryId
-                                )
-                            )
-                        }
-
-                        newName = ""
-                        showDialog = false
-                    }
-                }) {
-                    Text("Guardar")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = {
+                    newName = ""
                     showDialog = false
-                }) {
-                    Text("Cancelar")
                 }
             },
-            containerColor = fondo
+            onDismiss = {
+                showDialog = false
+            }
         )
     }
+}
+
+@Composable
+private fun ListHeader(
+    nombreLista: String,
+    comprados: Int,
+    total: Int,
+    onBack: () -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+
+        IconButton(
+            onClick = onBack,
+            modifier = Modifier.background(
+                Color.White,
+                CircleShape
+            )
+        ) {
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Volver",
+                tint = Principal
+            )
+        }
+
+        Spacer(modifier = Modifier.width(14.dp))
+
+        Column {
+            Text(
+                text = nombreLista,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = Texto
+            )
+
+            Text(
+                text = "$comprados de $total comprados",
+                fontSize = 13.sp,
+                color = Gris
+            )
+        }
+    }
+
+    if (total > 0) {
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        LinearProgressIndicator(
+            progress = { comprados.toFloat() / total },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(50.dp)),
+            color = Principal,
+            trackColor = Borde
+        )
+    }
+
+    Spacer(modifier = Modifier.height(12.dp))
+}
+
+@Composable
+private fun EmptyCategories() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+
+        Icon(
+            Icons.Default.List,
+            contentDescription = null,
+            tint = Principal,
+            modifier = Modifier.size(56.dp)
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            "Todavía no hay categorías",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = Texto
+        )
+
+        Text(
+            "Añade un producto y su categoría se crea sola",
+            color = Gris
+        )
+    }
+}
+
+@Composable
+private fun CategoryItem(
+    category: Category,
+    color: Color,
+    isExpanded: Boolean,
+    productCount: Int,
+    onToggle: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var menuAbierto by remember {
+        mutableStateOf(false)
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+
+        Surface(
+            modifier = Modifier
+                .weight(1f)
+                .clickable { onToggle() },
+            shape = RoundedCornerShape(50.dp),
+            color = color
+        ) {
+
+            Row(
+                modifier = Modifier.padding(
+                    horizontal = 16.dp,
+                    vertical = 12.dp
+                ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
+                Text(
+                    text = category.name,
+                    color = Texto,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+
+                Text(
+                    text = productCount.toString(),
+                    color = Texto,
+                    fontSize = 13.sp
+                )
+
+                Icon(
+                    if (isExpanded) {
+                        Icons.Default.KeyboardArrowUp
+                    } else {
+                        Icons.Default.KeyboardArrowDown
+                    },
+                    contentDescription = null,
+                    tint = Texto
+                )
+            }
+        }
+
+        Box {
+            IconButton(
+                onClick = { menuAbierto = true }
+            ) {
+                Icon(
+                    Icons.Default.MoreVert,
+                    contentDescription = "Opciones",
+                    tint = Principal
+                )
+            }
+
+            DropdownMenu(
+                expanded = menuAbierto,
+                onDismissRequest = { menuAbierto = false }
+            ) {
+
+                DropdownMenuItem(
+                    text = { Text("Editar") },
+                    leadingIcon = {
+                        Icon(Icons.Default.Edit, contentDescription = null)
+                    },
+                    onClick = {
+                        onEdit()
+                        menuAbierto = false
+                    }
+                )
+
+                DropdownMenuItem(
+                    text = { Text("Eliminar") },
+                    leadingIcon = {
+                        Icon(Icons.Default.Delete, contentDescription = null)
+                    },
+                    onClick = {
+                        onDelete()
+                        menuAbierto = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProductItem(
+    product: Product,
+    onCheck: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var menuAbierto by remember {
+        mutableStateOf(false)
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                bottom = 8.dp,
+                top = 6.dp
+            ),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = Color.White
+        ),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 1.dp
+        )
+    ) {
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = 12.dp,
+                    vertical = 8.dp
+                ),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+
+            Box(
+                modifier = Modifier
+                    .size(25.dp)
+                    .background(
+                        if (product.completed) Principal else Color.Transparent,
+                        CircleShape
+                    )
+                    .border(
+                        width = 1.5.dp,
+                        color = if (product.completed) Principal else Gris,
+                        shape = CircleShape
+                    )
+                    .clickable { onCheck() },
+                contentAlignment = Alignment.Center
+            ) {
+                if (product.completed) {
+                    Icon(
+                        Icons.Default.Check,
+                        contentDescription = "Comprado",
+                        tint = Color.White,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+            }
+
+            Text(
+                text = product.name,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp),
+                color = if (product.completed) Gris else Texto,
+                textDecoration = if (product.completed) {
+                    TextDecoration.LineThrough
+                } else {
+                    null
+                }
+            )
+
+            Box {
+                IconButton(
+                    onClick = { menuAbierto = true }
+                ) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = "Opciones",
+                        tint = Principal
+                    )
+                }
+
+                DropdownMenu(
+                    expanded = menuAbierto,
+                    onDismissRequest = { menuAbierto = false }
+                ) {
+
+                    DropdownMenuItem(
+                        text = { Text("Editar") },
+                        leadingIcon = {
+                            Icon(Icons.Default.Edit, contentDescription = null)
+                        },
+                        onClick = {
+                            onEdit()
+                            menuAbierto = false
+                        }
+                    )
+
+                    DropdownMenuItem(
+                        text = { Text("Eliminar") },
+                        leadingIcon = {
+                            Icon(Icons.Default.Delete, contentDescription = null)
+                        },
+                        onClick = {
+                            onDelete()
+                            menuAbierto = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryDialog(
+    name: String,
+    error: Boolean,
+    isEditing: Boolean,
+    onNameChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                if (isEditing) {
+                    "Editar categoría"
+                } else {
+                    "Nueva categoría"
+                }
+            )
+        },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = onNameChange,
+                label = { Text("Nombre de la categoría") },
+                isError = error,
+                supportingText = {
+                    if (error) {
+                        Text("El nombre no puede estar vacío")
+                    }
+                }
+            )
+        },
+        confirmButton = {
+            Button(onClick = onSave) {
+                Text("Guardar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        },
+        containerColor = Fondo
+    )
+}
+
+@Composable
+private fun DeleteCategoryDialog(
+    categoryName: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text("Eliminar categoría")
+        },
+        text = {
+            Text(
+                "¿Seguro que quieres eliminar \"$categoryName\"? " +
+                        "También se eliminarán todos sus productos."
+            )
+        },
+        confirmButton = {
+            Button(onClick = onConfirm) {
+                Text("Eliminar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        },
+        containerColor = Fondo
+    )
+}
+
+@Composable
+private fun ProductDialog(
+    name: String,
+    error: Boolean,
+    categories: List<Category>,
+    selectedCategoryId: String,
+    isEditing: Boolean,
+    categoriaManual: Boolean,
+    onNameChange: (String) -> Unit,
+    onCategorySelected: (String) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var sugerida: String? = null
+
+    if (!isEditing && !categoriaManual && name.isNotBlank()) {
+        sugerida = CategoriaAutomatica.sugerir(name)
+    }
+
+    var categoriaExistente: Category? = null
+
+    if (sugerida != null) {
+        for (category in categories) {
+            if (
+                CategoriaAutomatica.coincide(
+                    category.name,
+                    sugerida
+                )
+            ) {
+                categoriaExistente = category
+                break
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                if (isEditing) {
+                    "Editar producto"
+                } else {
+                    "Añadir producto"
+                }
+            )
+        },
+        text = {
+            Column {
+
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = onNameChange,
+                    label = { Text("Nombre del producto") },
+                    isError = error,
+                    supportingText = {
+                        if (error) {
+                            Text("El nombre no puede estar vacío")
+                        }
+                    }
+                )
+
+                if (sugerida != null) {
+
+                    Text(
+                        text = if (categoriaExistente != null) {
+                            "Categoría automática: «${categoriaExistente.name}»"
+                        } else {
+                            "Se creará la categoría «$sugerida»"
+                        },
+                        color = Principal,
+                        fontSize = 13.sp
+                    )
+                }
+
+                Text(
+                    "Categoría",
+                    modifier = Modifier.padding(top = 16.dp)
+                )
+
+                categories.forEach { category ->
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+
+                        RadioButton(
+                            selected = selectedCategoryId == category.id,
+                            onClick = {
+                                onCategorySelected(category.id)
+                            }
+                        )
+
+                        Text(category.name)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onSave) {
+                Text("Guardar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        },
+        containerColor = Fondo
+    )
 }

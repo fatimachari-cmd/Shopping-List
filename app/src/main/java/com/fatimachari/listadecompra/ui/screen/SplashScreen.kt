@@ -1,13 +1,7 @@
 package com.fatimachari.listadecompra.ui.screen
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ShoppingBasket
@@ -20,15 +14,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.res.stringResource
-import com.fatimachari.listadecompra.R
 import com.fatimachari.listadecompra.ui.theme.*
 import kotlinx.coroutines.delay
-
 
 @Composable
 fun SplashScreen(onTimeout: () -> Unit) {
 
+    // Espera dos segundos antes de continuar
     LaunchedEffect(Unit) {
         delay(2000)
         onTimeout()
@@ -41,18 +33,21 @@ fun SplashScreen(onTimeout: () -> Unit) {
         contentAlignment = Alignment.Center
     ) {
 
+        // Círculos decorativos del fondo
         Box(
             modifier = Modifier
                 .offset(x = (-150).dp, y = (-280).dp)
                 .size(170.dp)
                 .background(PrincipalOscuro, CircleShape)
         )
+
         Box(
             modifier = Modifier
                 .offset(x = 115.dp, y = (-170).dp)
                 .size(30.dp)
                 .background(PrincipalClaro, CircleShape)
         )
+
         Box(
             modifier = Modifier
                 .offset(x = 150.dp, y = 270.dp)
@@ -60,9 +55,10 @@ fun SplashScreen(onTimeout: () -> Unit) {
                 .background(Acento, CircleShape)
         )
 
-
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-
+        // Logo y nombre de la aplicación
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
 
             Box(
                 modifier = Modifier
@@ -80,7 +76,12 @@ fun SplashScreen(onTimeout: () -> Unit) {
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            Text("MiCesta", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Blanco)
+            Text(
+                text = "MiCesta",
+                fontSize = 34.sp,
+                fontWeight = FontWeight.Bold,
+                color = Blanco
+            )
         }
     }
 }
